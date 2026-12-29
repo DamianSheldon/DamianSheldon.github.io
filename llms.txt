@@ -1,0 +1,33 @@
+---
+layout: null
+permalink: /llms.txt
+---
+# {{ site.title }}
+
+> {{ site.description }}
+
+作者 **{{ site.author }}** 是一名坐标长沙的软件工程师，早期专注 iOS（Objective-C / Swift / UIKit）开发，随后拓展至 Web 前后端、Linux 运维与 Java 后端（Spring / MyBatis / MySQL / Redis），并长期记录英语语法学习笔记。
+
+## 站点导航
+
+- [首页]({{ '/' | absolute_url }}): 全部文章列表
+- [关于作者]({{ '/about/' | absolute_url }}): 职业经历与技术方向
+- [iOS]({{ '/ios/' | absolute_url }}): Objective-C、Swift、Xcode、UIKit、Core Data 等
+- [Backend]({{ '/backend/' | absolute_url }}): Java、Spring、MyBatis、MySQL、Redis、Postfix/Dovecot 等
+- [Web]({{ '/web/' | absolute_url }}): HTML、CSS、JavaScript、网络原理、Stencil/Ionic 等
+- [Linux]({{ '/linux/' | absolute_url }}): 命令行、服务器部署、OpenLDAP、网络排障等
+- [Android]({{ '/android/' | absolute_url }}): Android 开发踩坑与抓包调试
+- [英语]({{ '/english/' | absolute_url }}): 英语学习方法、基本句型与句子成分
+- [RSS Feed]({{ '/atom.xml' | absolute_url }})
+- [Sitemap]({{ '/sitemap.xml' | absolute_url }})
+
+{% assign ordered_cats = "Backend,iOS,Web,Linux,Android,英语" | split: "," %}
+{% for cat in ordered_cats %}
+## {{ cat }}
+
+{% assign cat_posts = site.posts | where_exp: "post", "post.categories contains cat" %}
+{% for post in cat_posts %}
+- [{{ post.title }}]({{ post.url | absolute_url }}){% if post.description %}: {{ post.description }}{% endif %}
+{% endfor %}
+
+{% endfor %}

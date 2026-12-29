@@ -2,9 +2,11 @@
 layout: post
 title: "如何搭建一个带 Dovecot 的 Postfix 邮件服务器"
 date: 2017-02-15 16:29:42 +0800
+last_modified_at: 2026-12-29 20:00:00 +0800
 comments: true
 categories: [Backend]
-description: "手把手教你搭建带 Dovecot 的 Postfix 邮件服务器，涵盖 DNS 配置、SMTP 发送、IMAP 接收、SSL 加密与 SASL 认证，实现完整的自建邮件系统。"
+keywords: Postfix, Dovecot, 邮件服务器, SMTP, IMAP, TLS, STARTTLS, Let's Encrypt, 虚拟用户, SASL, SPF, DKIM
+description: "手把手教你搭建带 Dovecot 的 Postfix 邮件服务器，涵盖 DNS 配置、SMTP/IMAP、SASL 认证、Let's Encrypt TLS 加密配置与基于 passwd-file 的虚拟用户方案，实现安全完整的自建邮件系统。"
 ---
 
 作为一个软件开发人员，我们可能需要一个自己的 VPS ，在上面可以跑我们的 side project，或者做一些实验。VPS 在运行过程中可能会遇到问题，这时我们可能希望在发生问题时能收到通知。使用邮件通知是个不错的方式，这样我们的服务挂掉了能及时处理，所以学会搭建邮件服务器还是很有价值。另外我一直觉得软件技术人员有个自己域名的邮箱很酷，所以我决定自己动手搭建一个邮件服务器。本文记录了如何搭建一个自己域名的邮件服务器，并让这个邮箱可以通过 Mac 和 iPhone 自由收发邮件(测试过 sina 和 QQ)。
@@ -573,9 +575,199 @@ xxxxxxxx
 
 一切都正常工作之后，我们就可以在 Mac 和 iPhone 上配置 Mail 账号来收发邮件了，只是我们目前是使用明文且未加密的会话通道，所以并不安全，接下来就是启用 TLS。
 
-## 启用 TLS (TODO)
+## 启用 TLS
 
-## 虚拟用户(TODO)
+前文配置好 SMTP/IMAP 与 SASL 后，连接默认仍可能是明文传输。生产环境必须启用 TLS 加密，并禁用明文密码认证，防止账号密码和邮件内容被窃听。
+
+### 1. 申请 TLS 证书（Let's Encrypt）
+
+假设邮件主机域名为 `mail.example.com`，且 DNS A 记录已指向服务器并放行 80 端口，使用 Certbot 申请免费证书：
+
+```bash
+# CentOS 8 / RHEL 系
+sudo dnf install -y epel-release
+sudo dnf install -y certbot
+sudo certbot certonly --standalone -d mail.example.com
+```
+
+成功后证书路径通常为：
+
+- 证书链：`/etc/letsencrypt/live/mail.example.com/fullchain.pem`
+- 私钥：`/etc/letsencrypt/live/mail.example.com/privkey.pem`
+
+同时别忘了设置自动续期，并在续期后重载 Postfix 与 Dovecot（例如在 `/etc/letsencrypt/renewal-hooks/deploy/reload-mail.sh` 中执行 `systemctl reload postfix dovecot`）。
+
+### 2. 配置 Postfix TLS
+
+在 `/etc/postfix/main.cf` 中添加或修改 TLS 参数（同时覆盖入站/出站 SMTP）：
+
+```ini
+# 入站（服务器接收连接）TLS 配置
+smtpd_tls_cert_file = /etc/letsencrypt/live/mail.example.com/fullchain.pem
+smtpd_tls_key_file = /etc/letsencrypt/live/mail.example.com/privkey.pem
+smtpd_tls_security_level = may
+smtpd_tls_auth_only = yes
+smtpd_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+smtpd_tls_loglevel = 1
+
+# 出站（Postfix 作为客户端发往其他邮局）TLS 配置
+smtp_tls_security_level = may
+smtp_tls_CApath = /etc/ssl/certs
+smtp_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+smtp_tls_loglevel = 1
+```
+
+其中几个关键选项的作用：
+
+- `smtpd_tls_security_level = may`：25 端口（MTA 间投递）采用机会主义 TLS，优先加密但仍兼容不支持 TLS 的老旧邮件服务器。
+- `smtpd_tls_auth_only = yes`：强制要求客户端先完成 TLS 加密后才允许 SASL 认证，杜绝明文传密码。
+
+对于客户端提交发信（**587 端口 / submission**），建议在 `/etc/postfix/master.cf` 中启用强制加密：
+
+```ini
+submission inet n       -       n       -       -       smtpd
+  -o syslog_name=postfix/submission
+  -o smtpd_tls_security_level=encrypt
+  -o smtpd_sasl_auth_enable=yes
+  -o smtpd_tls_auth_only=yes
+  -o smtpd_recipient_restrictions=permit_sasl_authenticated,reject
+```
+
+### 3. 配置 Dovecot SSL/TLS
+
+编辑 `/etc/dovecot/conf.d/10-ssl.conf`：
+
+```ini
+ssl = required
+ssl_cert = </etc/letsencrypt/live/mail.example.com/fullchain.pem
+ssl_key = </etc/letsencrypt/live/mail.example.com/privkey.pem
+ssl_min_protocol = TLSv1.2
+```
+
+> 注意：Dovecot 配置中证书路径前面**必须保留 `<` 号**，表示读取文件内容而非字面字符串。
+
+同时在 `/etc/dovecot/conf.d/10-auth.conf` 中确认禁用未加密的明文认证：
+
+```ini
+disable_plaintext_auth = yes
+```
+
+### 4. 重载并验证 TLS
+
+确保防火墙放行 `25`（SMTP）、`587`（Submission）、`993`（IMAPS），然后重载服务并用 `openssl` 验证：
+
+```bash
+sudo postfix check
+sudo systemctl reload postfix dovecot
+
+# 验证 Postfix STARTTLS（587）
+openssl s_client -connect mail.example.com:587 -starttls smtp -servername mail.example.com
+
+# 验证 Dovecot IMAPS（993）
+openssl s_client -connect mail.example.com:993 -servername mail.example.com
+```
+
+输出中看到 `Verify return code: 0 (ok)` 且证书主题匹配 `mail.example.com`，即说明 TLS 链路已生效。
+
+## 虚拟用户
+
+使用 Linux 系统用户作为邮箱账号时，每加一个邮箱就得建一个系统账号，既不方便多域名管理，也增加了安全面。**虚拟用户**方案让所有邮箱共用一个无登录权限的系统账号（`vmail`），账号和密码独立存放在 Dovecot 用户文件中（或 MySQL/PostgreSQL 中）。
+
+### 1. 创建 vmail 系统用户与邮件目录
+
+```bash
+sudo groupadd -g 5000 vmail
+sudo useradd -g vmail -u 5000 vmail -d /var/mail/vhosts -s /sbin/nologin
+sudo mkdir -p /var/mail/vhosts/example.com
+sudo chown -R vmail:vmail /var/mail/vhosts
+sudo chmod -R 770 /var/mail/vhosts
+```
+
+### 2. 配置 Dovecot 虚拟用户认证（passwd-file）
+
+对个人或小团队来说，使用静态文件比单独维护数据库更轻量。先生成加密密码（推荐 SHA512-CRYPT）：
+
+```bash
+sudo doveadm pw -s SHA512-CRYPT
+```
+
+将结果写入 `/etc/dovecot/users`（格式为 `email:password_hash`）：
+
+```text
+admin@example.com:{SHA512-CRYPT}$6$...你的哈希...
+```
+
+收紧权限并配置 `/etc/dovecot/conf.d/10-auth.conf`（注释 `auth-system.conf.ext`，启用 `auth-passwdfile.conf.ext`）：
+
+```bash
+sudo chown root:dovecot /etc/dovecot/users
+sudo chmod 640 /etc/dovecot/users
+```
+
+编辑 `/etc/dovecot/conf.d/auth-passwdfile.conf.ext`：
+
+```ini
+passdb {
+  driver = passwd-file
+  args = scheme=SHA512-CRYPT username_format=%u /etc/dovecot/users
+}
+
+userdb {
+  driver = static
+  args = uid=vmail gid=vmail home=/var/mail/vhosts/%d/%n
+}
+```
+
+并在 `/etc/dovecot/conf.d/10-mail.conf` 中使用 Maildir 格式按域名和用户名存放邮件：
+
+```ini
+mail_location = maildir:/var/mail/vhosts/%d/%n/Maildir
+```
+
+### 3. 开启 Dovecot LMTP 并对接 Postfix
+
+推荐让 Postfix 通过 **LMTP** 将虚拟域邮件投递给 Dovecot（支持 Sieve 过滤和自动建目录）。在 `/etc/dovecot/conf.d/10-master.conf` 中配置 LMTP socket：
+
+```ini
+service lmtp {
+  unix_listener /var/spool/postfix/private/dovecot-lmtp {
+    mode = 0600
+    user = postfix
+    group = postfix
+  }
+}
+```
+
+然后在 `/etc/postfix/main.cf` 中声明虚拟域与投递方式（确保把 `example.com` 从 `mydestination` 中移除，避免域名归属冲突）：
+
+```ini
+virtual_mailbox_domains = example.com
+virtual_mailbox_maps = hash:/etc/postfix/vmailbox
+virtual_transport = lmtp:unix:private/dovecot-lmtp
+```
+
+创建 `/etc/postfix/vmailbox` 列出有效邮箱地址，并编译为 hash 表：
+
+```text
+admin@example.com    example.com/admin/
+```
+
+```bash
+sudo postmap /etc/postfix/vmailbox
+sudo systemctl reload postfix dovecot
+```
+
+### 4. 快速自测
+
+```bash
+# 验证 Dovecot 用户认证
+sudo doveadm auth test admin@example.com
+
+# 检查 Maildir 是否能正常投递与列出
+sudo doveadm mailbox list -u admin@example.com
+```
+
+至此，一套具备 **DNS 校验 + SASL 认证 + TLS 加密 + 虚拟用户多域名扩展** 的自建邮件服务器就完整跑通了。如果邮件量或域名增多，后续只需把 `passwd-file` 和 `vmailbox` 替换为 MySQL/PostgreSQL 查询即可平滑升级。
 
 ## 附录
 
@@ -655,7 +847,9 @@ QUIT
 * [SMTP的相关命令](http://www.cnblogs.com/cocowool/archive/2012/03/14/2395390.html)  
 * [IMAP 101: Manual IMAP Sessions](https://www.atmail.com/blog/imap-101-manual-imap-sessions/)  
 
-##修改记录
+## 修改记录
+
+* 2026/12/29 补全启用 TLS（Let's Encrypt、Postfix/Dovecot 加密配置与验证）与虚拟用户（vmail、passwd-file 与 LMTP 投递）章节
 
 * 2021/02/20 迭代重写，将模糊的地方讲清楚，时间关系暂未启用 TLS 及支持虚拟用户
 * 2017/02/15 第一次完成

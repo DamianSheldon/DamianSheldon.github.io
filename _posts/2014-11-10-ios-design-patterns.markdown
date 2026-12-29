@@ -2,10 +2,11 @@
 layout: post
 title: "(翻译)iOS 设计模式"
 date: 2014-11-10 08:35:43 +0800
+last_modified_at: 2026-12-29 20:00:00 +0800
 comments: true
 categories: [iOS]
-keywords: Design Patterns, iOS
-description: "翻译经典 iOS 设计模式文章，涵盖 MVC、单例、观察者、工厂、代理等常用模式在 iOS 开发中的实践应用，帮助你写出更优雅、可维护的代码架构。"
+keywords: iOS 设计模式, Cocoa Design Patterns, MVC, 单例, 门面模式, 装饰器模式, 适配器模式, 代理, 观察者, KVO, NSNotification, 备忘录模式, Command, Objective-C
+description: "结合 BlueLibrary 音乐专辑示例系统讲解 Cocoa 常用 iOS 设计模式，覆盖 MVC、单例、门面、Category、Delegation、Adapter、Observer（Notification/KVO）、Memento 与 Command，并附选型对比与现代 Swift 演进说明。"
 ---
 *iOS 设计模式*--你也许听说过这个术语，但是你知道它意味着什么吗？尽管大多数开发者可能同意设计模式非常重要，但关于它的文章并不多，咱们开发者们写代码时并没有花太多注意力放到设计模式上。  
 
@@ -567,9 +568,148 @@ UITableView 对象的工作是显示 table view。但是，最终它将需要一
 
 Note:这是个很重要的模式。Apple 应用这种方法到大多数 UIKit 类：**UITableView**, **UITextView**, **UITextField**, **UIWebView**, **UIAlert**, **UIActionSheet**, **UICollectionView**, **UIPickerView**, **UIGestureRecognizer**, **UIScrollView**。列表还在继续。
 
-未完待续...
+> 续写说明：原文后续部分围绕 `BlueLibrary` 示例继续介绍了 **适配器（Adapter）**、**观察者（Observer）**、**备忘录（Memento）** 等行为与结构模式。下面补全这些核心模式的实现思路、选型对比和现代 iOS 开发视角，方便完整查阅。
 
-###原文
+### 适配器设计模式（Adapter）
+
+**是什么**：适配器模式允许接口不兼容的类协同工作。它像电源转接头一样，把一个已有对象的接口“翻译”成调用方期望的接口，而无需改动原类源码。
+
+**为什么用**：当你需要接入第三方组件或自定义通用控件（如横向滚动条 `HorizontalScroller`）时，不想让控件和业务数据 `Album` 强耦合，就需要通过协议定义统一接口，由适配方（通常是控制器或专门的 Adapter）来桥接。
+
+**在 iOS 中怎么用**：Cocoa 中常见的**协议 + 代理（Protocol + Delegate）**本质上就带有适配器思想。例如为自定义横向滚动控件定义 `HorizontalScrollerDelegate`：
+
+```objective-c
+@protocol HorizontalScrollerDelegate <NSObject>
+@required
+- (NSInteger)numberOfViewsForHorizontalScroller:(HorizontalScroller *)scroller;
+- (UIView *)horizontalScroller:(HorizontalScroller *)scroller viewAtIndex:(int)index;
+- (void)horizontalScroller:(HorizontalScroller *)scroller clickedViewAtIndex:(int)index;
+@optional
+- (NSInteger)initialViewIndexForHorizontalScroller:(HorizontalScroller *)scroller;
+@end
+```
+
+`ViewController` 遵循该协议，把 `allAlbums` 模型数组适配成 `AlbumView` 视图列表；`HorizontalScroller` 本身对 `Album` 一无所知，因此在其他项目里也能直接复用。
+
+### 观察者设计模式（Observer）
+
+**是什么**：观察者模式定义了对象间的一对多依赖关系。当被观察对象的状态发生变化时，所有已注册的观察者都会自动收到通知，而且发布者不需要知道观察者的具体类型。
+
+**为什么用**：解决模块之间的解耦通信问题。在 `BlueLibrary` 里，`AlbumView` 需要显示专辑封面，但网络请求统一由 `LibraryAPI`（Facade）管理；如果让视图直接依赖网络层，职责就会混乱。通过通知或 KVO，视图只负责“请求下载”和“监听结果”。
+
+Cocoa 提供了两种原生实现：**NSNotification** 和 **KVO（Key-Value Observing）**。
+
+#### 1. NSNotification（广播式通知）
+
+适合**一对多、跨层级、发送方与接收方互不认识**的场景。在 `AlbumView` 初始化时发出下载通知，`LibraryAPI` 订阅通知并异步下载封面：
+
+```objective-c
+// AlbumView.m：发出下载请求
+[[NSNotificationCenter defaultCenter] postNotificationName:@"BLDownloadImageNotification"
+                                                    object:self
+                                                  userInfo:@{@"imageView": coverImage,
+                                                             @"coverUrl": albumCover}];
+
+// LibraryAPI.m：注册监听
+[[NSNotificationCenter defaultCenter] addObserver:self
+                                         selector:@selector(downloadImage:)
+                                             name:@"BLDownloadImageNotification"
+                                           object:nil];
+
+// 记得在 dealloc 中移除观察者（iOS 9 之后系统会清理普通通知，但显式移除仍是好习惯）
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+```
+
+#### 2. KVO（键值观察）
+
+适合**精确监听某个对象的特定属性变化**。例如让 `AlbumView` 监听 `coverImage` 的 `image` 属性，一旦封面图设置完成就停止菊花加载动画：
+
+```objective-c
+[coverImage addObserver:self
+             forKeyPath:@"image"
+                options:0
+                context:nil];
+
+- (void)observeValueForKeyPath:(NSString *)keyPath
+                      ofObject:(id)object
+                        change:(NSDictionary *)change
+                       context:(void *)context {
+    if ([keyPath isEqualToString:@"image"]) {
+        [indicator stopAnimating];
+    }
+}
+
+- (void)dealloc {
+    [coverImage removeObserver:self forKeyPath:@"image"];
+}
+```
+
+**常见陷阱**：KVO 在观察者销毁前**必须**调用 `removeObserver:forKeyPath:`，否则属性再次变更时会触发崩溃；另外尽量使用静态 `context` 指针区分不同监听，避免子类/父类 keyPath 冲突。
+
+### 备忘录设计模式（Memento）
+
+**是什么**：在不破坏封装的前提下，捕获并外部化对象的内部状态，以便以后能将其恢复到这个状态。
+
+**为什么用**：移动应用随时可能被系统切到后台并回收内存，或者用户直接滑掉进程。我们需要把当前浏览的专辑索引、专辑列表等状态持久化，下次打开时无缝恢复。
+
+**在 iOS 中怎么用**：主要有三种手段：
+
+1. **NSUserDefaults**：适合保存轻量级偏好和状态，例如 `currentAlbumIndex`：
+
+   ```objective-c
+   [[NSUserDefaults standardUserDefaults] setInteger:currentAlbumIndex
+                                              forKey:@"currentAlbumIndex"];
+   [[NSUserDefaults standardUserDefaults] synchronize];
+   ```
+
+2. **Archiving / NSCoding（现代推荐 NSSecureCoding）**：适合序列化自定义模型对象。让 `Album` 实现 `encodeWithCoder:` 和 `initWithCoder:` 后，即可通过归档器写入沙盒文件。
+3. **UIKit 状态保存与恢复（State Preservation and Restoration）**：在 `AppDelegate` 和控制器中实现对应回调，让系统协助保存界面栈（详见 [iOS App State Preservation and Restoration](/blog/ios-app-state-preservation-and-restoration.html)）。
+
+### 命令设计模式（Command）
+
+**是什么**：把一个请求或操作封装成独立对象，从而支持参数化、排队、延迟执行以及**撤销/重做（Undo/Redo）**。
+
+**在 iOS 中怎么用**：
+
+- **Target-Action**：按钮点击事件就是把“目标对象 + 选择器”绑定起来，点击时再触发执行。
+- **NSUndoManager**：在 `BlueLibrary` 中如果想实现“删除专辑后摇一摇撤销删除”，可以使用 `NSInvocation` 或 block 登记反向操作（`addAlbum:atIndex:` 与 `deleteAlbumAtIndex:` 互为逆操作）。
+
+### Cocoa 常用设计模式速查对比
+
+| 设计模式 | 分类 | 核心目的 | Cocoa / iOS 典型代表 |
+| --- | --- | --- | --- |
+| Singleton（单例） | 创建型 | 全局共享唯一实例 | `UIApplication.sharedApplication`、`NSNotificationCenter` |
+| MVC | 架构型 | 分离数据、界面与控制逻辑 | `UIViewController`、`UITableView` |
+| Facade（门面） | 结构型 | 为复杂子系统提供简洁统一入口 | `LibraryAPI`、`NSFileManager` |
+| Decorator（装饰器） | 结构型 | 不修改原类动态扩展职责 | Objective-C `Category`、Swift `extension` |
+| Adapter（适配器） | 结构型 | 转换不兼容接口实现解耦 | `UITableViewDataSource` / `Delegate` |
+| Observer（观察者） | 行为型 | 一对多状态变更通知 | `NSNotificationCenter`、KVO |
+| Memento（备忘录） | 行为型 | 保存与恢复对象状态 | `UserDefaults`、`NSCoding` / `Codable` |
+| Command（命令） | 行为型 | 封装请求，支持队列与撤销 | Target-Action、`NSUndoManager` |
+
+### 现代 iOS（Swift / SwiftUI）演进简注
+
+这篇译文写于 Objective-C + UIKit 时代，但设计模式的**核心思想**依然通用，只是实现工具演进了：
+
+- **Category → Swift Extension**：扩展能力更强，还可以遵循协议（Protocol Conformance）。
+- **NSCoding → Codable**：编译期自动合成序列化逻辑，更安全且样板代码更少。
+- **KVO / Notification → Combine / Swift Concurrency**：异步数据流和 `@Published` / `AsyncSequence` 降低了手工移除观察者带来的崩溃风险。
+- **MVC → MVVM / SwiftUI**：SwiftUI 借助 `@State`、`@ObservedObject`、`@EnvironmentObject` 天然推崇单向数据流和声明式 UI。
+
+### 常见问题（FAQ）
+
+**1. Delegate 和 Notification 怎么选？**
+一对一通信且需要回调返回值时优先用 **Delegate**（类型安全、关系清晰）；一对多广播或发送方不想感知接收方时用 **Notification**。
+
+**2. 单例是不是用得越多越好？**
+不是。过度使用单例会引入隐式全局状态，让单元测试难以隔离。只对确实需要全局唯一协调的资源（如配置、缓存管理器）使用单例，并尽量支持依赖注入。
+
+**3. 为什么 Facade 模式在重构老项目时特别有用？**
+它可以在不重写底层模块的前提下，先收敛调用入口、隔离第三方依赖（如网络库或数据库实现），为后续渐进式替换打好边界。
+
+### 原文
 
 [iOS Design Patterns](http://www.raywenderlich.com/46988/ios-design-patterns)
 

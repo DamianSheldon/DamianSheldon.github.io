@@ -44,7 +44,11 @@ Reference:Apple's sample code Customizing UINavigationBar
 
 <!-- more -->
 
-### 2. 自定义的View设置cornerRadius不生效
+### 2. 自定义的 View 设置 cornerRadius 不生效
+A: 常见原因有两个：
+
+1. **未开启裁剪**：只设置了 `view.layer.cornerRadius = 8.0;`，但没有设置 `view.layer.masksToBounds = YES;`（或 `view.clipsToBounds = YES;`），导致子视图或内容超出圆角边界。
+2. **被背景层或绘制时机覆盖**：如果是通过 `UIBezierPath` / `CAShapeLayer` 设置圆角遮罩（`layer.mask`），在 Auto Layout 下应在 `layoutSubviews` 中更新 `mask` 的路径，否则初始化时 `bounds` 可能仍为 `CGRectZero`。
 
 ### 3. CocoaPods 升级到1.0，Xcode 一直报 header file not found.
 A: 仔细查看了 Xcode 的编译过程，头文件的路径是包含了的，于是怀疑是Xcode的自身可能存在问题。经过实验，可以用下面的方法解决：

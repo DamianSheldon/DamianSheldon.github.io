@@ -69,7 +69,25 @@ noatomic情况得到的结果可能是CGRectMake (1.0, 2.0, 30.0, 40.0)这种两
 ```
 再进一步，atomic是不是意味着代码是线程安全的呢？不是。atomic修饰符可以保证property的读写操作是串行的，但如果对象的指针不是atomic修饰的，代码仍然不是线程安全的。
 
-###8.In C, how would you reverse a string as quickly as possible?
+### 8. In C, how would you reverse a string as quickly as possible?
+A: 使用双指针**原地交换（in-place）**，时间复杂度 $O(n)$、额外空间复杂度 $O(1)$：
+
+```c
+#include <string.h>
+
+void reverse_string(char *s) {
+    if (!s) return;
+    char *left = s;
+    char *right = s + strlen(s) - 1;
+    while (left < right) {
+        char tmp = *left;
+        *left++ = *right;
+        *right-- = tmp;
+    }
+}
+```
+
+> 补充：如果字符串包含 UTF-8 多字节字符，不能直接按字节反转，需要按 Unicode 码点或字素簇边界处理。
 
 
 ###9.Which is faster: to iterate through an NSArray or an NSSet?
@@ -82,7 +100,8 @@ Reference:[NSArray or NSSet, NSDictionary or NSMapTable](http://www.cocoawithlov
 A:签名软件先将代码和资源使用单向 hash 算法计算出一系列的 hash 值，之后使用签名者提供的私钥来加密这些 hash 值，加密后的 hash 值存储在代码包中，在代码包中还包含签名者的证书，证书是由 Apple 签发的，能证明签名者的身份，证书里还包含签名者的公钥，操作系统之后可以使用相同的 hash 算法计算代码包里代码和资源的 hash，然后将 hash 值和用公钥解密的 hash 对比，这样就能保证代码并未被修改和确认它的来源，这就是代码签名的大致原理。  
 
 
-###11.What is posing in Objective-C?
+### 11. What is posing in Objective-C?
+A: **Posing** 是早期 Objective-C 运行时提供的一种机制（`+[NSObject poseAsClass:]`），允许子类在运行时“冒充”父类，从而让所有原本发给父类的消息改为由子类处理。它在 **Mac OS X 10.5 / Objective-C 2.0 之后已被废弃**，在 iOS 中也不可用；现代开发通常使用 **Category** 或 **Method Swizzling** 来替代。
 
 ###12.List six instruments that are part of the standard.
 A:

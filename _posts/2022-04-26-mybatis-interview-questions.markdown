@@ -2,11 +2,12 @@
 layout: post
 title: "MyBatis Interview Questions"
 date: 2022-04-26 10:18:15 +0800
+last_modified_at: 2026-12-29 20:00:00 +0800
 comments: true
 categories: [Backend]
-keywords: MyBatis, ORM, Mapper, SQL
-description: "MyBatis 面试题整理，涵盖核心组件、一级与二级缓存机制、动态 SQL、插件原理与分页实现方式等高频考点，帮助开发者系统掌握 MyBatis 知识点。"
-published: false
+keywords: MyBatis 面试题, ORM, SqlSessionFactory, Mapper, 动态 SQL, 一级缓存, 二级缓存, MyBatis 插件, 延迟加载
+description: "系统整理 28 道高频 MyBatis 面试题，覆盖 JDBC 与 ORM 对比、核心构建步骤、工作流程、动态 SQL、物理/内存分页、插件动态代理、延迟加载以及 #{} 与 ${} 区别。"
+published: true
 ---
 
 # 1.使用 JDBC 的基本步骤
@@ -53,7 +54,7 @@ ORM 是 Object-relational mapping 的缩写，翻译成中文就是对象关系�
 * 对于有些需求实现起来会很笨重，不灵活
 * 对于复杂的查询可能会有性能问题
 
-## 5.说说 Mybaits 的优缺点
+## 5. 说说 MyBatis 的优缺点
 
 优点：
 * 与 JDBC 相比，消除了 JDBC 大量样板代码，不需要手动设置参数，映射结果集
@@ -84,7 +85,7 @@ Mybatis 使用 JDK 的动态代理，为需要拦截的接口生成代理对象�
 具体就是 InvocationHandler 的 invoke()方法，当然，只会拦截那些你指定需要拦截的方法。
 
 
-##9.如何编写一个插件？
+## 9. 如何编写一个插件？
 
 编写插件：实现 Mybatis 的 Interceptor 接口并复写 `intercept()` 方法，然后再给插件编写注解，指定要拦截哪一个接口的哪些方法即可，
 最后在配置文件中配置你编写的插件。
@@ -232,7 +233,25 @@ select * from foo where bar like "%"#{value}"%"
 ```
 
 
-## 24.Mybatis 构建步骤？
+## 24. MyBatis 构建步骤？
+
+MyBatis 初始化并构建 `SqlSessionFactory` 通常包含以下 5 步：
+
+1. **读取配置文件**：通过 `Resources.getResourceAsStream("mybatis-config.xml")` 加载全局配置流。
+2. **创建构建器**：实例化 `SqlSessionFactoryBuilder`。
+3. **解析配置生成 `Configuration`**：内部委托 `XMLConfigBuilder` 解析环境、数据源、事务管理器、类型处理器及 Mapper XML / 注解（`XMLMapperBuilder`），把所有信息封装进 `Configuration` 对象（每条 SQL 对应一个 `MappedStatement`）。
+4. **生成 `SqlSessionFactory`**：`SqlSessionFactoryBuilder.build(inputStream)` 返回 `DefaultSqlSessionFactory` 实例（生命周期应与应用程序一致，通常单例复用）。
+5. **开启会话**：调用 `sqlSessionFactory.openSession()` 创建 `DefaultSqlSession`（内含 `Executor`），即可获取 Mapper 代理并执行 SQL。
+
+```java
+try (InputStream inputStream = Resources.getResourceAsStream("mybatis-config.xml")) {
+    SqlSessionFactory factory = new SqlSessionFactoryBuilder().build(inputStream);
+    try (SqlSession session = factory.openSession()) {
+        UserMapper mapper = session.getMapper(UserMapper.class);
+        User user = mapper.selectById(1L);
+    }
+}
+```
 
 ## 25.简述一下 Mybatis 的手动编程步骤？
 

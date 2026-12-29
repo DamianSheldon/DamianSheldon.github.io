@@ -37,7 +37,8 @@ Consult IDE log for more details (Help | Show Log)
 
 <!--more-->
 
-###4.Error:Error retrieving parent for item: No resource found that matches the given name 'android:Theme.AppCompat.Light'.
+### 4. Error: Error retrieving parent for item: No resource found that matches the given name 'android:Theme.AppCompat.Light'.
+A: 这是因为未正确引入 **appcompat-v7** 支持库，或者主题前缀误写成了 `android:`。`Theme.AppCompat.Light` 来自 Support Library 而非系统框架，应将父主题改为 `@style/Theme.AppCompat.Light` 并确保工程依赖了 `appcompat-v7`（现代 Android 项目则使用 AndroidX 的 `Theme.AppCompat.Light`）。
 
 
 ###5.Project'X' is missing required Java project 'Y'

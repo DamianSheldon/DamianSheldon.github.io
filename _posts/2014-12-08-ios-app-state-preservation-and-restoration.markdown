@@ -2,22 +2,23 @@
 layout: post
 title: "iOS App State Preservation and Restoration"
 date: 2014-12-08 11:55:48 +0800
+last_modified_at: 2026-12-29 20:00:00 +0800
 comments: true
-published: false
+published: true
 categories: [iOS]
-keywords: State Preservation Resoration
+keywords: iOS, State Preservation, State Restoration, UIStateRestoration, restorationIdentifier, UIKit
 description: "详解 iOS App 状态保存与恢复的实现机制，涵盖 UIStateRestoration 协议、编码与解码状态、恢复标识符设置等，确保用户返回应用时无缝还原界面。"
 ---
 1. 什么是State Preservation and Restoration？
 2. 为什么要用State Preservation and Restoration？
 3. 如何使用State Preservation and Restoration？
 
-###什么是State Preservation and Restoration？
+### 什么是 State Preservation and Restoration？
 
 State Preservation and Restoration组成UIKit的state preservation system，它提供简单而灵活的架构来保存和恢复应用的视图控制器和视图。
 
 
-###为什么要用State Preservation and Restoration？
+### 为什么要用 State Preservation and Restoration？
 
 >Even if your app supports background execution, it cannot run forever. At some point, the system might need to terminate your app to free up memory for the current foreground app. However, the user should never have to care if an app is already running or was terminated. From the user’s perspective, quitting an app should just seem like a temporary interruption. When the user returns to an app, that app should always return the user to the last point of use, so that the user can continue with whatever task was in progress. This behavior provides a better experience for the user and with the state restoration support built in to UIKit is relatively easy to achieve.
 
@@ -25,7 +26,7 @@ State Preservation and Restoration组成UIKit的state preservation system，它�
 
 <!-- more -->
 
-###如何使用State Preservation and Restoration？
+### 如何使用 State Preservation and Restoration？
 
 State Restoreation成功的前提条件如下：   
 1. **状态保留必须成功。**也就是说应用终止前必须进入后台运行状态。   
@@ -42,7 +43,7 @@ Checklist for Implementing State Preservation and Restoration
 6. Encode and decode any version information or additional state information for your app using the `application:willEncodeRestorableStateWithCoder:` and `application:didDecodeRestorableStateWithCoder:` methods of your app delegate;
 7. Objects that act as data sources for table views and collection views should implement the **UIDataSourceModelAssociation** protocol. Although not required, this protocol helps preserve the selected and visible items in those types of views.
 
-###注意事项
+### 注意事项
 
 <div style="text-align: center" markdown="1">
 
@@ -52,6 +53,11 @@ Checklist for Implementing State Preservation and Restoration
  
 上图有颜色的视图控制器的状态是不会被保存和恢复的。
 
-###Reference
+### 现代 iOS 演进补充
 
-App Programming Guide for iOS
+在 iOS 13 引入多窗口（`UIScene`）之后，Apple 推荐使用 **`NSUserActivity`** 配合 `UIScene` 的状态恢复回调（`stateRestorationActivity(for:)` / `scene(_:willConnectTo:options:)`）来实现更现代、跨场景的界面状态恢复。
+
+### Reference
+
+- *App Programming Guide for iOS*
+- 相关阅读：[(翻译)iOS 设计模式（Memento 模式）](/blog/ios-design-patterns.html)

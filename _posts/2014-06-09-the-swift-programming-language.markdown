@@ -2,13 +2,16 @@
 layout: post
 title: "The Swift Programming Language"
 date: 2014-06-09 16:56:43 +0800
+last_modified_at: 2026-12-29 20:00:00 +0800
 comments: true
-published: false
+published: true
 categories: [iOS]
-keywords: Swift, Programming, Language
-description: "紧跟 Apple 官方文档，上手 Swift 编程语言，涵盖基本语法、可选类型、函数与闭包、面向协议编程等核心特性，为 iOS 开发者打开 Swift 世界的大门。"
+keywords: Swift, Swift 1.0, Programming Language, iOS, Generics, Initialization, Properties
+description: "基于 Apple 官方文档整理的 Swift（1.0 时代）编程语言学习笔记，涵盖常量变量、基本类型、枚举、函数、泛型、类、属性与初始化机制，并附现代 Swift 语法演进提示。"
 ---
-##Data Types
+> 时代背景提示：本文记录于 2014 年 **Swift 1.0** 发布初期，文中部分语法（如 `#参数名` 外部参数简写、`@lazy`、大驼峰枚举成员等）在 Swift 2/3 及更高版本中已演进。阅读时请以概念理解为主。
+
+## Data Types
 
 ###Constants and Variables
 ``` swift
@@ -492,9 +495,35 @@ func functionWithMultipleReturnValues(#String: String) -> (vowels: Int, consonan
 
 ```
 
-###Generics
+### Generics
 
-###Classes
+泛型（Generics）让你能够编写**灵活、可复用且类型安全**的函数与类型，避免为了不同数据类型重复写相同的逻辑。
+
+```swift
+// 泛型函数：交换两个同类型变量的值
+func swapTwoValues<T>(_ a: inout T, _ b: inout T) {
+    let temp = a
+    a = b
+    b = temp
+}
+
+// 泛型结构体：简单栈
+struct Stack<Element> {
+    var items: [Element] = []
+    mutating func push(_ item: Element) { items.append(item) }
+    mutating func pop() -> Element? { items.isEmpty ? nil : items.removeLast() }
+}
+
+// 类型约束：要求 T 遵循 Equatable 协议
+func findIndex<T: Equatable>(of valueToFind: T, in array: [T]) -> Int? {
+    for (index, value) in array.enumerated() {
+        if value == valueToFind { return index }
+    }
+    return nil
+}
+```
+
+### Classes
 ``` swift
 // Class
 
@@ -507,13 +536,13 @@ class DefineClass {
 
 var classInstance = DefineClass()
 ```
-###Properites
+### Properties
 
 Properties associate values with a particular class, structure, or enumeration. 
 
-Stroed properties store constant and variable values as part of an instance. Provided only by classes and structures. 
+Stored properties store constant and variable values as part of an instance. Provided only by classes and structures. 
 
-Computed properties calculate a value. Provided by classed, structures, and enumerations.
+Computed properties calculate a value. Provided by classes, structures, and enumerations.
 
 ``` swift
 // Stored Properties
@@ -606,7 +635,7 @@ Convenience initializers must always delegate across.
 
 Class initialization in Swift is a two-phase process. In the first phase, each stored property is assigned an initial value by the class that introduced it. Once the initial state for every stored property has been determined, the second phase begins, and each class is given the opportunity to customize its stored properties further before the new instance is considered ready for use.
 
-Unlike subclasses in Objective-C, Swift subclasses do not not inherit their superclass initializers by default. Swift’s approach prevents a situation in which a simple initializer from a superclass is automatically inherited by a more specialized subclass and is used to create a new instance of the subclass that is not fully or correctly initialized.
+Unlike subclasses in Objective-C, Swift subclasses do not inherit their superclass initializers by default. Swift’s approach prevents a situation in which a simple initializer from a superclass is automatically inherited by a more specialized subclass and is used to create a new instance of the subclass that is not fully or correctly initialized.
 
 However, superclass initializers are automatically inherited if certain conditions are met. In practice, this means that you do not need to write initializer overrides in many common scenarios, and can inherit your superclass initializers with minimal effort whenever it is safe to do so.
 
@@ -619,4 +648,10 @@ Rule 2
 If your subclass provides an implementation of all of its superclass designated initializers—either by inheriting them as per rule 1, or by providing a custom implementation as part of its definition—then it automatically inherits all of the superclass convenience initializers.
 
 These rules apply even if your subclass adds further convenience initializers.
+
+## 延伸阅读
+
+- [Swift Learning Notes -- Properties](/blog/swift-learning-notes-properties.html)
+- [Swift Learning Notes -- Initialization](/blog/swift-learning-notes-initialization.html)
+- [The Swift Programming Language 官方文档](https://docs.swift.org/swift-book/)
 

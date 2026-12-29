@@ -94,4 +94,4 @@ There is a man.
 There are three apples on the table.  
 There are many types of businesses in a free-market economy.  
 
-那么主语、谓语...分别是什么呢？它们分别可以由哪些元素充当呢？下一篇我们来梳理下这个知识点。
+那么主语、谓语...分别是什么呢？它们分别可以由哪些元素充当呢？下一篇[《英语句子成分》](/blog/english-sentence-elements.html)里我们详细梳理了这个知识点。

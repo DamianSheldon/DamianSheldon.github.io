@@ -1,0 +1,35 @@
+---
+layout: null
+permalink: /sitemap.xml
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>{{ '/' | absolute_url }}</loc>
+    {% if site.posts.first %}
+    <lastmod>{{ site.posts.first.last_modified_at | default: site.posts.first.date | date_to_xmlschema }}</lastmod>
+    {% endif %}
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  {% assign excluded_urls = '/404.html,/sitemap.xml,/robots.txt,/llms.txt,/atom.xml,/feed.xml,/' | split: ',' %}
+  {% for page in site.pages %}
+    {% unless excluded_urls contains page.url or page.name contains '.css' or page.name contains '.js' or page.url contains '/assets/' %}
+      {% if page.title %}
+  <url>
+    <loc>{{ page.url | absolute_url }}</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+      {% endif %}
+    {% endunless %}
+  {% endfor %}
+  {% for post in site.posts %}
+  <url>
+    <loc>{{ post.url | absolute_url }}</loc>
+    <lastmod>{{ post.last_modified_at | default: post.date | date_to_xmlschema }}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  {% endfor %}
+</urlset>

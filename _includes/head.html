@@ -3,8 +3,78 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   {% seo %}
+  {% assign meta_keywords = page.keywords | default: site.keywords %}
+  {% if meta_keywords %}
+  <meta name="keywords" content="{{ meta_keywords | escape }}">
+  {% endif %}
   <link rel="stylesheet" href="{{ '/assets/css/main.css' | relative_url }}">
   <link rel="alternate" type="application/atom+xml" title="{{ site.title }} Feed" href="{{ '/atom.xml' | relative_url }}">
+  <link rel="sitemap" type="application/xml" title="Sitemap" href="{{ '/sitemap.xml' | relative_url }}">
+  <link rel="alternate" type="text/plain" title="LLMs.txt" href="{{ '/llms.txt' | relative_url }}">
+  {% if page.layout == 'post' %}
+  {% assign primary_cat = page.categories | first %}
+  {% assign cat_path = '' %}
+  {% case primary_cat %}
+    {% when 'iOS' %}{% assign cat_path = '/ios/' %}
+    {% when 'Android' %}{% assign cat_path = '/android/' %}
+    {% when 'Linux' %}{% assign cat_path = '/linux/' %}
+    {% when 'Web' %}{% assign cat_path = '/web/' %}
+    {% when 'Backend' %}{% assign cat_path = '/backend/' %}
+    {% when '英语' %}{% assign cat_path = '/english/' %}
+  {% endcase %}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "首页",
+        "item": {{ '/' | absolute_url | jsonify }}
+      }{% if primary_cat and cat_path != '' %},
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": {{ primary_cat | jsonify }},
+        "item": {{ cat_path | absolute_url | jsonify }}
+      },
+      {
+        "@type": "ListItem",
+        "position": 3,
+        "name": {{ page.title | jsonify }},
+        "item": {{ page.url | absolute_url | jsonify }}
+      }{% else %},
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": {{ page.title | jsonify }},
+        "item": {{ page.url | absolute_url | jsonify }}
+      }{% endif %}
+    ]
+  }
+  </script>
+  {% elsif page.url == '/about/' %}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    "mainEntity": {
+      "@type": "Person",
+      "name": {{ site.author | jsonify }},
+      "url": {{ '/' | absolute_url | jsonify }},
+      "jobTitle": "Software Engineer",
+      "description": "坐标长沙的软件工程师，早期专注 iOS 开发，后拓展至 Web 前后端与 Java 后端，关注航空、医疗、警务信息化软件工程。",
+      "knowsAbout": ["iOS", "Objective-C", "Swift", "Java", "Spring", "MySQL", "MyBatis", "Redis", "Web Development", "Linux"],
+      "sameAs": [
+        "https://github.com/DamianSheldon",
+        "https://twitter.com/dongmeilianghy",
+        "https://weibo.com/u/1252970912"
+      ]
+    }
+  }
+  </script>
+  {% endif %}
   {% if jekyll.environment == 'production' and site.google_analytics %}
   {% include google-analytics.html %}
   {% endif %}

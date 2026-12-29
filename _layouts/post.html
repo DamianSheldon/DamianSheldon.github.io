@@ -2,11 +2,35 @@
 layout: default
 ---
 
+{% assign primary_cat = page.categories | first %}
+{% assign cat_path = '' %}
+{% case primary_cat %}
+  {% when 'iOS' %}{% assign cat_path = '/ios/' %}
+  {% when 'Android' %}{% assign cat_path = '/android/' %}
+  {% when 'Linux' %}{% assign cat_path = '/linux/' %}
+  {% when 'Web' %}{% assign cat_path = '/web/' %}
+  {% when 'Backend' %}{% assign cat_path = '/backend/' %}
+  {% when '英语' %}{% assign cat_path = '/english/' %}
+{% endcase %}
+
 <article class="post-full">
+  <nav class="breadcrumb" aria-label="面包屑导航">
+    <a href="{{ '/' | relative_url }}">首页</a>
+    {% if primary_cat and cat_path != '' %}
+    <span class="breadcrumb-sep">/</span>
+    <a href="{{ cat_path | relative_url }}">{{ primary_cat }}</a>
+    {% endif %}
+    <span class="breadcrumb-sep">/</span>
+    <span aria-current="page">{{ page.title }}</span>
+  </nav>
+
   <header class="post-header">
     <h1 class="post-title">{{ page.title }}</h1>
     <div class="post-meta">
-      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y-%m-%d" }}</time>
+      <time datetime="{{ page.date | date_to_xmlschema }}">发布于 {{ page.date | date: "%Y-%m-%d" }}</time>
+      {% if page.last_modified_at %}
+      <span class="post-updated">更新于 <time datetime="{{ page.last_modified_at | date_to_xmlschema }}">{{ page.last_modified_at | date: "%Y-%m-%d" }}</time></span>
+      {% endif %}
       {% if page.categories.size > 0 %}
       <span class="post-cats">
         {% for cat in page.categories %}
@@ -21,8 +45,25 @@ layout: default
     {{ content }}
   </div>
 
+  {% if primary_cat %}
+  {% assign related_posts = site.posts | where_exp: "p", "p.categories contains primary_cat and p.url != page.url" %}
+  {% if related_posts.size > 0 %}
+  <section class="related-posts" aria-label="相关阅读">
+    <h2 class="related-title">相关阅读（{{ primary_cat }}）</h2>
+    <ul class="related-list">
+      {% for rp in related_posts limit: 5 %}
+      <li>
+        <a href="{{ rp.url | relative_url }}">{{ rp.title }}</a>
+        <span class="related-date">{{ rp.date | date: "%Y-%m-%d" }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% endif %}
+
   <footer class="post-footer">
-    <nav class="post-nav">
+    <nav class="post-nav" aria-label="上下篇导航">
       {% if page.previous %}
       <a class="prev-post" href="{{ page.previous.url | relative_url }}">← {{ page.previous.title }}</a>
       {% endif %}
